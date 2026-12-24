@@ -10,9 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let hud = MessageHUD()
     private let cover = ScreenCover()
+    private let feedback = Feedback()
     private var calibrationSamples: [HeadDirection]?
     /// Keeps the screen covered after the AirPods disconnect while looking away, until it is clicked.
     private var staysCovered = false
+    private var wasLookingAway = false
     private var shownStatus: AppStatus?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -68,8 +70,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func refresh() {
+        reactToLookingAway()
         updateCover()
         updateStatusItem()
+    }
+
+    private func reactToLookingAway() {
+        let isLookingAway = isLookingAway
+        guard isLookingAway != wasLookingAway else { return }
+        wasLookingAway = isLookingAway
+        feedback.play(isLookingAway: isLookingAway)
     }
 
     private func updateCover() {

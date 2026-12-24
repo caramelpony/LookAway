@@ -19,6 +19,12 @@ extension AppDelegate: NSMenuDelegate {
         addCoverStyleItems(to: menu)
         menu.addItem(.separator())
 
+        let feedbackMenu = NSMenu()
+        addToggle(.sounds, titled: "Sounds", to: feedbackMenu)
+        addToggle(.haptics, titled: "Trackpad Haptics", to: feedbackMenu)
+        menu.addSubmenu(titled: "Feedback", feedbackMenu)
+        menu.addItem(.separator())
+
         menu.addItem(
             withTitle: "Quit LookAway", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
@@ -55,6 +61,19 @@ extension AppDelegate: NSMenuDelegate {
         guard let dimOnly = sender.representedObject as? Bool else { return }
         Settings.set(.dimOnly, to: dimOnly)
         redrawCover()
+    }
+
+    private func addToggle(_ toggle: Settings.Toggle, titled title: String, to menu: NSMenu) {
+        let item = menu.addItem(withTitle: title, action: #selector(flipToggle), keyEquivalent: "")
+        item.representedObject = toggle.rawValue
+        item.state = Settings.isOn(toggle) ? .on : .off
+    }
+
+    @objc private func flipToggle(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String, let toggle = Settings.Toggle(rawValue: name) else {
+            return
+        }
+        Settings.set(toggle, to: !Settings.isOn(toggle))
     }
 }
 

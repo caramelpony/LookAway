@@ -4,6 +4,8 @@ import Foundation
 enum Settings {
     enum Toggle: String {
         case dimOnly
+        case sounds
+        case haptics
     }
 
     private static let defaults = UserDefaults.standard
@@ -11,7 +13,9 @@ enum Settings {
 
     static func registerDefaults() {
         defaults.register(defaults: [
-            thresholdKey: 25.0
+            thresholdKey: 25.0,
+            Toggle.sounds.rawValue: true,
+            Toggle.haptics.rawValue: true,
         ])
     }
 
