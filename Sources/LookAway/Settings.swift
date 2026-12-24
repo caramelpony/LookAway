@@ -6,6 +6,7 @@ enum Settings {
         case dimOnly
         case sounds
         case haptics
+        case pauseMusic
     }
 
     private static let defaults = UserDefaults.standard

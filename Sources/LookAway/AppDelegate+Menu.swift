@@ -19,6 +19,11 @@ extension AppDelegate: NSMenuDelegate {
         addCoverStyleItems(to: menu)
         menu.addItem(.separator())
 
+        addToggle(.pauseMusic, titled: "Pause Music When Looking Away", to: menu)
+        if media.isAccessDenied {
+            let title = "Music control is off in Privacy & Security > Automation"
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").isEnabled = false
+        }
         let feedbackMenu = NSMenu()
         addToggle(.sounds, titled: "Sounds", to: feedbackMenu)
         addToggle(.haptics, titled: "Trackpad Haptics", to: feedbackMenu)

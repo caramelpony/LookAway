@@ -3,6 +3,7 @@ import LookAwayCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let motion = HeadMotionSource()
+    let media = MediaController()
     var tracker = GazeTracker()
     var isPaused = false
     var isCalibrating = false
@@ -80,6 +81,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard isLookingAway != wasLookingAway else { return }
         wasLookingAway = isLookingAway
         feedback.play(isLookingAway: isLookingAway)
+        if !isLookingAway {
+            media.resume()
+        } else if Settings.isOn(.pauseMusic) {
+            media.pause()
+        }
     }
 
     private func updateCover() {

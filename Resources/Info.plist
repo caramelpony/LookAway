@@ -24,6 +24,8 @@
   <string>14.0</string>
   <key>LSUIElement</key>
   <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>LookAway pauses Spotify and Music when you look away, and resumes them when you look back.</string>
   <key>NSHumanReadableCopyright</key>
   <string>© 2026 Caramel</string>
   <key>NSMotionUsageDescription</key>
