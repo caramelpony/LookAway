@@ -9,5 +9,6 @@ let package = Package(
         .executableTarget(name: "LookAway", dependencies: ["LookAwayCore"]),
         .target(name: "LookAwayCore"),
         .testTarget(name: "LookAwayCoreTests", dependencies: ["LookAwayCore"]),
+        .testTarget(name: "LookAwayTests", dependencies: ["LookAway"]),
     ]
 )

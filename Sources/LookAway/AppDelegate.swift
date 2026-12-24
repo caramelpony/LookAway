@@ -9,7 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let hud = MessageHUD()
+    private let cover = ScreenCover()
     private var calibrationSamples: [HeadDirection]?
+    /// Keeps the screen covered after the AirPods disconnect while looking away, until it is clicked.
+    private var staysCovered = false
     private var shownStatus: AppStatus?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -20,6 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
+
+        cover.onClick = { [weak self] in self?.coverClicked() }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.redrawCover() }
 
         motion.onSample = { [weak self] in self?.receive($0) }
         motion.onDisconnect = { [weak self] in self?.airPodsDisconnected() }
@@ -43,6 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return tracker.isLookingAway ? .lookingAway : .watching
     }
 
+    private var isLookingAway: Bool {
+        !isPaused && !isCalibrating && (tracker.isLookingAway || staysCovered)
+    }
+
     private func receive(_ sample: HeadSample) {
         calibrationSamples?.append(sample.direction)
         if !isPaused && !isCalibrating { tracker.update(sample.direction, at: sample.time) }
@@ -50,12 +62,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func airPodsDisconnected() {
+        staysCovered = isLookingAway
         tracker.reset()
         refresh()
     }
 
     func refresh() {
+        updateCover()
         updateStatusItem()
+    }
+
+    private func updateCover() {
+        if isLookingAway {
+            cover.show(opacity: Settings.isOn(.dimOnly) ? 0.85 : 1)
+        } else {
+            cover.hide()
+        }
+    }
+
+    func redrawCover() {
+        cover.hide()
+        refresh()
+    }
+
+    private func coverClicked() {
+        if motion.hasSignal {
+            calibrate()
+        } else {
+            staysCovered = false
+            tracker.reset()
+            refresh()
+        }
     }
 
     private func updateStatusItem() {
@@ -73,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isCalibrating, motion.hasSignal else { return }
         isCalibrating = true
         isPaused = false
+        staysCovered = false
         tracker.reset()
         hud.show("Look at the middle of your screen…")
         refresh()
@@ -99,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func togglePause() {
         isPaused.toggle()
+        if isPaused { staysCovered = false }
         refresh()
     }
 }

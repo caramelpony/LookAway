@@ -16,6 +16,7 @@ extension AppDelegate: NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addSubmenu(titled: "Cover When Turned More Than", thresholdMenu())
+        addCoverStyleItems(to: menu)
         menu.addItem(.separator())
 
         menu.addItem(
@@ -40,6 +41,20 @@ extension AppDelegate: NSMenuDelegate {
     @objc private func setThreshold(_ sender: NSMenuItem) {
         Settings.thresholdDegrees = Double(sender.tag)
         tracker.thresholdDegrees = Double(sender.tag)
+    }
+
+    private func addCoverStyleItems(to menu: NSMenu) {
+        for (title, dimOnly) in [("Cover Completely", false), ("Dim Only", true)] {
+            let item = menu.addItem(withTitle: title, action: #selector(setCoverStyle), keyEquivalent: "")
+            item.representedObject = dimOnly
+            item.state = Settings.isOn(.dimOnly) == dimOnly ? .on : .off
+        }
+    }
+
+    @objc private func setCoverStyle(_ sender: NSMenuItem) {
+        guard let dimOnly = sender.representedObject as? Bool else { return }
+        Settings.set(.dimOnly, to: dimOnly)
+        redrawCover()
     }
 }
 
