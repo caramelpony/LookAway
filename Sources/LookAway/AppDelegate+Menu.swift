@@ -1,0 +1,50 @@
+import AppKit
+
+/// The menu is rebuilt each time it opens.
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let statusItem = menu.addItem(withTitle: statusTitle, action: nil, keyEquivalent: "")
+        statusItem.isEnabled = false
+        menu.addItem(.separator())
+
+        let calibrateItem = menu.addItem(
+            withTitle: "Calibrate: I'm Looking at the Screen", action: #selector(calibrate), keyEquivalent: "c")
+        calibrateItem.isEnabled = motion.hasSignal && !isCalibrating
+        menu.addItem(withTitle: isPaused ? "Resume" : "Pause", action: #selector(togglePause), keyEquivalent: "p")
+        menu.addItem(.separator())
+
+        menu.addSubmenu(titled: "Cover When Turned More Than", thresholdMenu())
+        menu.addItem(.separator())
+
+        menu.addItem(
+            withTitle: "Quit LookAway", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private var statusTitle: String {
+        guard status == .watching || status == .lookingAway else { return status.title }
+        return "\(status.title) (\(Int(tracker.angleFromCenter))° off center)"
+    }
+
+    private func thresholdMenu() -> NSMenu {
+        let menu = NSMenu()
+        for degrees in [15, 20, 25, 35, 45] {
+            let item = menu.addItem(withTitle: "\(degrees)°", action: #selector(setThreshold), keyEquivalent: "")
+            item.tag = degrees
+            item.state = Int(tracker.thresholdDegrees) == degrees ? .on : .off
+        }
+        return menu
+    }
+
+    @objc private func setThreshold(_ sender: NSMenuItem) {
+        Settings.thresholdDegrees = Double(sender.tag)
+        tracker.thresholdDegrees = Double(sender.tag)
+    }
+}
+
+extension NSMenu {
+    fileprivate func addSubmenu(titled title: String, _ submenu: NSMenu) {
+        addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+    }
+}

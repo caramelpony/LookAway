@@ -6,6 +6,7 @@ let package = Package(
     name: "LookAway",
     platforms: [.macOS(.v14)],
     targets: [
+        .executableTarget(name: "LookAway", dependencies: ["LookAwayCore"]),
         .target(name: "LookAwayCore"),
         .testTarget(name: "LookAwayCoreTests", dependencies: ["LookAwayCore"]),
     ]

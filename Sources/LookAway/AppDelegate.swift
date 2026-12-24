@@ -1,0 +1,104 @@
+import AppKit
+import LookAwayCore
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let motion = HeadMotionSource()
+    var tracker = GazeTracker()
+    var isPaused = false
+    var isCalibrating = false
+
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let hud = MessageHUD()
+    private var calibrationSamples: [HeadDirection]?
+    private var shownStatus: AppStatus?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Settings.registerDefaults()
+        tracker.thresholdDegrees = Settings.thresholdDegrees
+
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        statusItem.menu = menu
+
+        motion.onSample = { [weak self] in self?.receive($0) }
+        motion.onDisconnect = { [weak self] in self?.airPodsDisconnected() }
+        motion.start()
+
+        // Samples drive most updates; the timer notices when they stop.
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.refresh() }
+        RunLoop.main.add(timer, forMode: .common)
+        refresh()
+    }
+
+    // MARK: State
+
+    var status: AppStatus {
+        if motion.isAccessDenied { return .accessDenied }
+        if let message = motion.errorMessage { return .failed(message) }
+        if isCalibrating { return .calibrating }
+        if isPaused { return .paused }
+        if !motion.hasSignal { return .noSignal }
+        if tracker.center == nil { return .uncalibrated }
+        return tracker.isLookingAway ? .lookingAway : .watching
+    }
+
+    private func receive(_ sample: HeadSample) {
+        calibrationSamples?.append(sample.direction)
+        if !isPaused && !isCalibrating { tracker.update(sample.direction, at: sample.time) }
+        refresh()
+    }
+
+    private func airPodsDisconnected() {
+        tracker.reset()
+        refresh()
+    }
+
+    func refresh() {
+        updateStatusItem()
+    }
+
+    private func updateStatusItem() {
+        let status = status
+        guard status != shownStatus else { return }
+        shownStatus = status
+        log.notice("Status: \(status.title, privacy: .public)")
+        statusItem.button?.image = NSImage(systemSymbolName: status.symbolName, accessibilityDescription: status.title)
+        statusItem.button?.toolTip = "LookAway: \(status.title)"
+    }
+
+    // MARK: Actions
+
+    @objc func calibrate() {
+        guard !isCalibrating, motion.hasSignal else { return }
+        isCalibrating = true
+        isPaused = false
+        tracker.reset()
+        hud.show("Look at the middle of your screen…")
+        refresh()
+        // Leave time to look up from the menu before measuring.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.calibrationSamples = [] }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { self.finishCalibration() }
+    }
+
+    private func finishCalibration() {
+        let samples = calibrationSamples ?? []
+        calibrationSamples = nil
+        isCalibrating = false
+        if samples.count >= 5 {
+            tracker.calibrate(with: samples)
+            hud.show("Calibrated")
+        } else {
+            hud.show("No motion data. Are your AirPods in?")
+        }
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            if !self.isCalibrating { self.hud.hide() }
+        }
+    }
+
+    @objc func togglePause() {
+        isPaused.toggle()
+        refresh()
+    }
+}
