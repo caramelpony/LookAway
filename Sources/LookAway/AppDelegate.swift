@@ -12,6 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hud = MessageHUD()
     private let cover = ScreenCover()
     private let feedback = Feedback()
+    private let screenLock = ScreenLock()
+    private var steps = StepDetector()
+    private var walkAway = WalkAwayPolicy()
     private var calibrationSamples: [HeadDirection]?
     /// Keeps the screen covered after the AirPods disconnect while looking away, until it is clicked.
     private var staysCovered = false
@@ -31,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.redrawCover() }
+        screenLock.onLock = { [weak self] in self?.refresh() }
+        screenLock.onUnlock = { [weak self] in self?.screenUnlocked() }
 
         motion.onSample = { [weak self] in self?.receive($0) }
         motion.onDisconnect = { [weak self] in self?.airPodsDisconnected() }
@@ -60,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func receive(_ sample: HeadSample) {
         calibrationSamples?.append(sample.direction)
+        steps.update(verticalAcceleration: sample.verticalAcceleration, at: sample.time)
         if !isPaused && !isCalibrating { tracker.update(sample.direction, at: sample.time) }
         refresh()
     }
@@ -72,12 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func refresh() {
         reactToLookingAway()
+        lockIfWalkedAway()
         updateCover()
         updateStatusItem()
     }
 
     private func reactToLookingAway() {
         let isLookingAway = isLookingAway
+        guard !screenLock.isLocked else { return }
         guard isLookingAway != wasLookingAway else { return }
         wasLookingAway = isLookingAway
         feedback.play(isLookingAway: isLookingAway)
@@ -88,8 +96,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func lockIfWalkedAway() {
+        let hasWalkedAway = walkAway.hasWalkedAway(
+            isLookingAway: isLookingAway, stepCount: steps.stepCount, hasSignal: motion.hasSignal,
+            at: ProcessInfo.processInfo.systemUptime)
+        if hasWalkedAway && Settings.isOn(.lockOnWalk) { screenLock.lock() }
+    }
+
+    private func screenUnlocked() {
+        staysCovered = false
+        tracker.markLooking()
+        steps.reset()
+        refresh()
+    }
+
     private func updateCover() {
-        if isLookingAway {
+        if isLookingAway && !screenLock.isLocked {
             cover.show(opacity: Settings.isOn(.dimOnly) ? 0.85 : 1)
         } else {
             cover.hide()

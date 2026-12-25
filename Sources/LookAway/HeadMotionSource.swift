@@ -3,6 +3,8 @@ import LookAwayCore
 
 struct HeadSample {
     let direction: HeadDirection
+    /// Acceleration along gravity, without gravity itself, in g.
+    let verticalAcceleration: Double
     let time: TimeInterval
 }
 
@@ -40,9 +42,14 @@ final class HeadMotionSource: NSObject, CMHeadphoneMotionManagerDelegate {
         guard let motion else { return }
         errorMessage = nil
         lastSample = ProcessInfo.processInfo.systemUptime
+        let acceleration = motion.userAcceleration
+        let gravity = motion.gravity
         onSample?(
             HeadSample(
                 direction: HeadDirection(yaw: motion.attitude.yaw, pitch: motion.attitude.pitch),
+                verticalAcceleration:
+                    -(acceleration.x * gravity.x + acceleration.y * gravity.y
+                    + acceleration.z * gravity.z),
                 time: motion.timestamp
             )
         )

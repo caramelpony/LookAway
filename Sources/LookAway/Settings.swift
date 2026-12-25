@@ -7,6 +7,7 @@ enum Settings {
         case sounds
         case haptics
         case pauseMusic
+        case lockOnWalk
     }
 
     private static let defaults = UserDefaults.standard
@@ -17,6 +18,7 @@ enum Settings {
             thresholdKey: 25.0,
             Toggle.sounds.rawValue: true,
             Toggle.haptics.rawValue: true,
+            Toggle.lockOnWalk.rawValue: true,
         ])
     }
 

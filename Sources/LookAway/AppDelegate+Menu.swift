@@ -19,6 +19,7 @@ extension AppDelegate: NSMenuDelegate {
         addCoverStyleItems(to: menu)
         menu.addItem(.separator())
 
+        addToggle(.lockOnWalk, titled: "Lock Mac When I Walk Away", to: menu)
         addToggle(.pauseMusic, titled: "Pause Music When Looking Away", to: menu)
         if media.isAccessDenied {
             let title = "Music control is off in Privacy & Security > Automation"

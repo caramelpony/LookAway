@@ -53,6 +53,12 @@ public struct GazeTracker {
         self = GazeTracker(thresholdDegrees: thresholdDegrees)
     }
 
+    /// Counts as looking at the screen again, keeping the calibration.
+    public mutating func markLooking() {
+        isLookingAway = false
+        awaySince = nil
+    }
+
     public mutating func update(_ direction: HeadDirection, at time: TimeInterval) {
         guard let center else { return }
         let elapsed = min(max(time - (lastUpdate ?? time), 0), 0.1)
