@@ -12,19 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    permissions:
-      contents: write # to create releases
     steps:
       - uses: actions/checkout@v7
-
-      - name: Check that the tag matches the app version
-        if: github.ref_type == 'tag'
-        run: |
-          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
-          if [[ $GITHUB_REF_NAME != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match app version $version"
-            exit 1
-          fi
 
       - name: Test
         run: swift test
@@ -32,20 +21,75 @@ jobs:
       - name: Build
         run: scripts/build-app.sh
 
-      - name: Release
-        if: github.ref_type == 'tag'
+  # Signing secrets are only ever given to this job, which only runs for tags.
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: macos-latest
+    permissions:
+      contents: write # to create releases
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if [[ $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version $version"
+            exit 1
+          fi
+
+      - name: Set up signing
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::The $name secret is not set"
+              exit 1
+            fi
+          done
+
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          keychain_password=$(uuidgen)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+
+          base64 --decode <<< "$DEVELOPER_ID_P12" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool store-credentials lookaway --keychain "$keychain" \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+          rm "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
+
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)
+          if [[ -z $identity ]]; then
+            echo "::error::DEVELOPER_ID_P12 has no valid Developer ID Application identity"
+            exit 1
+          fi
+          {
+            echo "SIGN_IDENTITY=$identity"
+            echo "NOTARY_PROFILE=lookaway"
+            echo "NOTARY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+
+      - name: Build, sign and notarize
+        run: scripts/release.sh
+
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          archive="LookAway-${GITHUB_REF_NAME#v}-unsigned.zip"
-          cd build
-          ditto -c -k --keepParent LookAway.app "$archive"
-          shasum -a 256 "$archive" > "$archive.sha256"
-          cat > notes.md <<'EOF'
-          For macOS 14 or later, on Apple Silicon and Intel.
-
-          The `-unsigned` download was built by GitHub Actions and is not notarized by Apple. To open it, try once, then
-          choose **Open Anyway** in System Settings > Privacy & Security.
-          EOF
-          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
-            --verify-tag --title "LookAway ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" "build/LookAway-$version.zip" "build/LookAway-$version.zip.sha256" \
+            --verify-tag --title "LookAway $version" \
+            --notes "For macOS 14 or later, on Apple Silicon and Intel. Signed and notarized."

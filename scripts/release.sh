@@ -4,6 +4,7 @@
 #
 # SIGN_IDENTITY   "Developer ID Application: Name (TEAMID)"
 # NOTARY_PROFILE  Keychain profile made with: xcrun notarytool store-credentials
+# NOTARY_KEYCHAIN Keychain file holding that profile, if it is not in the default one
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,8 +23,13 @@ app=build/LookAway.app
 version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 archive=LookAway-$version.zip
 
+notary_flags=(--keychain-profile "$NOTARY_PROFILE" --wait)
+if [[ -n ${NOTARY_KEYCHAIN:-} ]]; then
+    notary_flags+=(--keychain "$NOTARY_KEYCHAIN")
+fi
+
 ditto -c -k --keepParent "$app" "build/$archive"
-xcrun notarytool submit "build/$archive" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun notarytool submit "build/$archive" "${notary_flags[@]}"
 xcrun stapler staple "$app"
 spctl --assess --type execute --verbose "$app"
 
