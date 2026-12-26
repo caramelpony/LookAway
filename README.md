@@ -41,3 +41,7 @@ recalibrate.
 - Locking uses a private macOS call, because there is no public one. If it fails, the display is put to sleep instead.
 - Taking your AirPods out while facing the screen does not lock or cover it.
 - It follows your head, not your eyes.
+
+## License
+
+LookAway is licensed under the [GNU Affero General Public License v3.0](LICENSE).
