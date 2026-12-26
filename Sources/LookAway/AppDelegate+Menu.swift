@@ -31,6 +31,7 @@ extension AppDelegate: NSMenuDelegate {
         menu.addSubmenu(titled: "Feedback", feedbackMenu)
         menu.addItem(.separator())
 
+        menu.addItem(withTitle: "About LookAway", action: #selector(showAbout), keyEquivalent: "")
         menu.addItem(
             withTitle: "Quit LookAway", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
@@ -80,6 +81,11 @@ extension AppDelegate: NSMenuDelegate {
             return
         }
         Settings.set(toggle, to: !Settings.isOn(toggle))
+    }
+
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        aboutWindow.makeKeyAndOrderFront(nil)
     }
 }
 

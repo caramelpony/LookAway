@@ -4,6 +4,7 @@ import LookAwayCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let motion = HeadMotionSource()
     let media = MediaController()
+    lazy var aboutWindow = AboutWindow()
     var tracker = GazeTracker()
     var isPaused = false
     var isCalibrating = false
