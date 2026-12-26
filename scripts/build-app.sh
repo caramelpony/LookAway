@@ -14,9 +14,10 @@ swift build "${flags[@]}" --product LookAway
 products=$(swift build "${flags[@]}" --show-bin-path)
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$products/LookAway" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 
 identity=${SIGN_IDENTITY:--}
 sign_flags=(--force --options runtime --entitlements Resources/LookAway.entitlements)
