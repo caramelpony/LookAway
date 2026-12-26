@@ -1,6 +1,8 @@
 #!/bin/bash
 #
 # Builds build/LookAway.app.
+#
+# SIGN_IDENTITY  Code signing identity. Defaults to an ad hoc signature, which only suits local use.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +17,13 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$products/LookAway" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
-codesign --force --sign - "$app"
+
+identity=${SIGN_IDENTITY:--}
+sign_flags=(--force --options runtime --entitlements Resources/LookAway.entitlements)
+if [[ $identity != - ]]; then
+    sign_flags+=(--timestamp)
+fi
+codesign "${sign_flags[@]}" --sign "$identity" "$app"
 codesign --verify --strict "$app"
 lipo "$app/Contents/MacOS/LookAway" -verify_arch arm64 x86_64
 
