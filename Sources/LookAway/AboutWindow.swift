@@ -20,14 +20,11 @@ private struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: "eye.fill")
-                .font(.system(size: 40, weight: .medium)).foregroundStyle(.white)
-                .frame(width: 84, height: 84)
-                .background(
-                    LinearGradient(
-                        colors: [Color(red: 0.85, green: 0.56, blue: 0.27), Color(red: 0.50, green: 0.27, blue: 0.12)],
-                        startPoint: .top, endPoint: .bottom),
-                    in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+            // The icon file has a transparent margin, so this shows a tile of about 84 points.
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 104, height: 104)
+                .padding(-10)
             Text("LookAway").font(.system(size: 22, weight: .bold)).padding(.top, 12)
             Text("Version \(version)").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 2)
             VStack(spacing: 6) {
