@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write # to create releases
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if [[ $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version $version"
+            exit 1
+          fi
+
+      - name: Test
+        run: swift test
+
+      - name: Build
+        run: scripts/build-app.sh
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="LookAway-${GITHUB_REF_NAME#v}-unsigned.zip"
+          cd build
+          ditto -c -k --keepParent LookAway.app "$archive"
+          shasum -a 256 "$archive" > "$archive.sha256"
+          cat > notes.md <<'EOF'
+          For macOS 14 or later, on Apple Silicon and Intel.
+
+          The `-unsigned` download was built by GitHub Actions and is not notarized by Apple. To open it, try once, then
+          choose **Open Anyway** in System Settings > Privacy & Security.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
+            --verify-tag --title "LookAway ${GITHUB_REF_NAME#v}" --notes-file notes.md
